@@ -1,7 +1,10 @@
 import asyncio
 import json
 import os
-from datetime import datetime, timedelta
+import re
+import tempfile
+from datetime import date, datetime
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from aiogram import Bot, Dispatcher, F
@@ -16,12 +19,10 @@ from aiogram.types import (
 
 TOKEN = os.environ["BOT_TOKEN"]                        # токен от @BotFather
 WEBAPP_URL = os.environ["WEBAPP_URL"]                  # https://irnwrden.github.io/TIUE-bot/
-TZ = ZoneInfo(os.environ.get("TZ_NAME", "Europe/Moscow"))  # ваш часовой пояс
-LESSON_LEAD_MIN = 15                                   # за сколько минут напоминать о паре
-DEADLINE_HOUR = 9                                      # во сколько напоминать о дедлайнах
+TZ = ZoneInfo(os.environ.get("TZ_NAME", "Asia/Tashkent"))
 
 DAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]
-DB_FILE = "data.json"
+DB_FILE = Path(os.environ.get("DATA_FILE", "data.json"))
 
 bot = Bot(TOKEN)
 dp = Dispatcher()
@@ -30,14 +31,37 @@ dp = Dispatcher()
 # ---------- Хранилище: data.json, ключ — id пользователя ----------
 def load_db() -> dict:
     if os.path.exists(DB_FILE):
-        with open(DB_FILE, encoding="utf-8") as f:
-            return json.load(f)
+        try:
+            with DB_FILE.open(encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            raise RuntimeError(f"Cannot read data file {DB_FILE}") from exc
+        if not isinstance(data, dict):
+            raise RuntimeError(f"Data file {DB_FILE} must contain a JSON object")
+        return data
     return {}
 
 
 def save_db() -> None:
-    with open(DB_FILE, "w", encoding="utf-8") as f:
-        json.dump(db, f, ensure_ascii=False)
+    DB_FILE.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            "w",
+            encoding="utf-8",
+            dir=DB_FILE.parent,
+            prefix=f"{DB_FILE.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as f:
+            temp_path = Path(f.name)
+            json.dump(db, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(temp_path, DB_FILE)
+    finally:
+        if temp_path and temp_path.exists():
+            temp_path.unlink()
 
 
 db = load_db()
@@ -64,9 +88,69 @@ def left_label(days: int) -> str:
     return f"через {days} дн."
 
 
+def normalize_webapp_payload(raw: str) -> tuple[dict, list]:
+    if len(raw.encode("utf-8")) > 4096:
+        raise ValueError("payload is too large")
+    payload = json.loads(raw)
+    if not isinstance(payload, dict) or payload.get("v") != 1:
+        raise ValueError("unsupported payload")
+
+    raw_schedule = payload.get("sch")
+    raw_deadlines = payload.get("dl")
+    if not isinstance(raw_schedule, dict) or not isinstance(raw_deadlines, list):
+        raise ValueError("invalid schedule or deadlines")
+    if len(raw_deadlines) > 100:
+        raise ValueError("too many deadlines")
+
+    schedule = {}
+    for weekday, lessons in raw_schedule.items():
+        if weekday not in {str(day) for day in range(7)} or not isinstance(lessons, list):
+            raise ValueError("invalid weekday")
+        if len(lessons) > 80:
+            raise ValueError("too many lessons")
+        normalized = []
+        for lesson in lessons:
+            if not isinstance(lesson, list) or len(lesson) != 4:
+                raise ValueError("invalid lesson")
+            start, end, subject, room = lesson
+            if not all(isinstance(value, str) for value in lesson):
+                raise ValueError("lesson fields must be text")
+            if not re.fullmatch(r"\d{2}:\d{2}", start) or (
+                end and not re.fullmatch(r"\d{2}:\d{2}", end)
+            ):
+                raise ValueError("invalid lesson time")
+            datetime.strptime(start, "%H:%M")
+            if end:
+                datetime.strptime(end, "%H:%M")
+                if end <= start:
+                    raise ValueError("lesson ends before it starts")
+            subject, room = subject.strip(), room.strip()
+            if not subject or len(subject) > 60 or len(room) > 60:
+                raise ValueError("invalid lesson text")
+            normalized.append([start, end, subject, room])
+        schedule[weekday] = normalized
+
+    deadlines = []
+    for item in raw_deadlines:
+        if not isinstance(item, list) or len(item) != 3:
+            raise ValueError("invalid deadline")
+        title, subject, date_text = item
+        if not all(isinstance(value, str) for value in item):
+            raise ValueError("deadline fields must be text")
+        title, subject = title.strip(), subject.strip()
+        if not title or len(title) > 80 or len(subject) > 60:
+            raise ValueError("invalid deadline text")
+        date.fromisoformat(date_text)
+        deadlines.append([title, subject, date_text])
+
+    return schedule, deadlines
+
+
 # ---------- Команды ----------
 @dp.message(CommandStart())
 async def start(message: Message):
+    if message.chat.type != "private":
+        return await message.answer("Откройте приложение в личном чате с ботом командой /start.")
     kb = ReplyKeyboardMarkup(
         keyboard=[[KeyboardButton(text="Расписание", web_app=WebAppInfo(url=WEBAPP_URL))]],
         resize_keyboard=True,
@@ -81,17 +165,27 @@ async def start(message: Message):
 
 @dp.message(F.web_app_data)
 async def on_sync(message: Message):
+    if message.chat.type != "private" or not message.from_user:
+        return await message.answer("Синхронизировать Mini App можно только в личном чате с ботом.")
     try:
-        data = json.loads(message.web_app_data.data)
-        sch, dl = data.get("sch", {}), data.get("dl", [])
-    except (ValueError, AttributeError):
-        return await message.answer("Не удалось прочитать данные из приложения.")
-    db[str(message.from_user.id)] = {"sch": sch, "dl": dl}
-    save_db()
+        sch, dl = normalize_webapp_payload(message.web_app_data.data)
+    except (ValueError, AttributeError, TypeError):
+        return await message.answer("Не удалось прочитать данные. Проверьте расписание и повторите синхронизацию.")
+    uid = str(message.from_user.id)
+    previous = db.get(uid)
+    db[uid] = {"sch": sch, "dl": dl}
+    try:
+        save_db()
+    except OSError:
+        if previous is None:
+            db.pop(uid, None)
+        else:
+            db[uid] = previous
+        return await message.answer("Не удалось сохранить данные на хостинге. Попробуйте позже.")
     lessons = sum(len(v) for v in sch.values())
     await message.answer(
-        f"Синхронизировано. Пар: {lessons}, дедлайнов: {len(dl)}.\n"
-        "Напоминания включены. Команды: /today, /week, /deadlines"
+        f"Данные сохранены. Пар: {lessons}, дедлайнов: {len(dl)}.\n"
+        "Команды: /today, /week, /deadlines"
     )
 
 
@@ -127,52 +221,12 @@ async def deadlines(message: Message):
     await message.answer("\n".join(lines))
 
 
-# ---------- Напоминания ----------
-sent: set = set()  # чтобы не слать одно и то же дважды (сбрасывается при перезапуске)
-
-
-async def safe_send(uid: str, text: str):
-    try:
-        await bot.send_message(int(uid), text)
-    except Exception:
-        pass  # пользователь заблокировал бота или чат недоступен
-
-
-async def reminders():
-    while True:
-        now = datetime.now(TZ)
-        for uid, data in list(db.items()):
-            # Пары: за LESSON_LEAD_MIN минут до начала
-            for l in data.get("sch", {}).get(str(now.weekday()), []):
-                try:
-                    h, m = map(int, l[0].split(":"))
-                except ValueError:
-                    continue
-                start_dt = now.replace(hour=h, minute=m, second=0, microsecond=0)
-                delta = start_dt - now
-                key = (uid, now.date(), l[0], l[2])
-                if timedelta(0) < delta <= timedelta(minutes=LESSON_LEAD_MIN) and key not in sent:
-                    sent.add(key)
-                    mins = int(delta.total_seconds() // 60) + 1
-                    await safe_send(uid, f"Через {mins} мин пара:\n{fmt_lesson(l)}")
-
-            # Дедлайны: утром, если срок сегодня или завтра
-            if now.hour == DEADLINE_HOUR and now.minute < 5:
-                for title, subject, date_str in data.get("dl", []):
-                    days = (datetime.strptime(date_str, "%Y-%m-%d").date() - now.date()).days
-                    key = (uid, now.date(), "dl", title)
-                    if days in (0, 1) and key not in sent:
-                        sent.add(key)
-                        await safe_send(uid, f"Дедлайн {left_label(days)}: {title}" + (f" ({subject})" if subject else ""))
-        await asyncio.sleep(60)
-
-
 async def main():
     # Запуск по кнопке меню не поддерживает sendData, поэтому оставляем только кнопку клавиатуры
     await bot.set_chat_menu_button(menu_button=MenuButtonDefault())
-    asyncio.create_task(reminders())
     await dp.start_polling(bot)
 
 
 if __name__ == "__main__":
     asyncio.run(main())
+
