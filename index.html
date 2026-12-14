@@ -15,49 +15,63 @@
   --sec: var(--tg-theme-secondary-bg-color, #f0f1f4);
   --danger: #d94a4a;
   --ok: #2f9e62;
+  --radius: 16px;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
 body {
   background: var(--bg); color: var(--text);
   font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  max-width: 620px; margin-inline: auto;
 }
 button, input { font: inherit; color: inherit; }
 h2 { font-size: 20px; margin: 18px 0 10px; }
 
-.tabs { display: flex; background: var(--sec); border-radius: 12px; padding: 3px; }
-.tabs button { flex: 1; border: 0; background: none; padding: 9px 0; border-radius: 10px; }
-.tabs button.on { background: var(--bg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.app-header { display: flex; align-items: center; gap: 12px; margin: 4px 0 20px; }
+.brand-mark { width: 46px; height: 46px; display: grid; place-items: center; flex: none;
+  border-radius: 15px; color: var(--btn-text); background: var(--btn); font-size: 21px; font-weight: 800; }
+.eyebrow { margin: 0 0 2px; color: var(--hint); font-size: 11px; font-weight: 700; letter-spacing: .12em; }
+.app-title { margin: 0; font-size: 21px; line-height: 1.15; letter-spacing: -.02em; }
+.app-subtitle { margin: 4px 0 0; color: var(--hint); font-size: 13px; }
 
-.days { display: flex; gap: 6px; margin-top: 14px; }
-.day { flex: 1; border: 0; background: var(--sec); padding: 9px 0; border-radius: 10px; position: relative; }
+.tabs { display: flex; background: var(--sec); border-radius: 14px; padding: 4px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 10px 0; border-radius: 11px; color: var(--hint); font-weight: 600; }
+.tabs button.on { background: var(--bg); color: var(--text); box-shadow: 0 2px 8px rgba(0,0,0,.10); }
+
+.days { display: flex; gap: 6px; margin-top: 16px; }
+.day { flex: 1; min-width: 34px; border: 0; background: var(--sec); padding: 10px 0; border-radius: 12px; position: relative; color: var(--hint); font-size: 13px; font-weight: 600; }
 .day.on { background: var(--btn); color: var(--btn-text); }
 .day.today:not(.on)::after {
   content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px;
   margin-left: -2px; border-radius: 50%; background: var(--btn);
 }
 
+.section-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 18px 0 10px; }
+.section-head h2 { margin: 0; }
+.section-caption { color: var(--hint); font-size: 13px; margin: 3px 0 0; }
+.count { border-radius: 999px; background: var(--sec); color: var(--hint); padding: 5px 10px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .list { list-style: none; margin: 0 0 14px; padding: 0; }
-.item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--sec); }
-.time { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--hint); font-size: 14px; line-height: 1.3; }
+.item { display: flex; align-items: center; gap: 12px; margin: 8px 0; padding: 13px 12px; border: 1px solid var(--sec); border-radius: var(--radius); background: var(--sec); background: color-mix(in srgb, var(--sec) 38%, var(--bg)); }
+.time { min-width: 54px; font-variant-numeric: tabular-nums; color: var(--btn); font-size: 13px; line-height: 1.4; font-weight: 700; }
 .body { flex: 1; min-width: 0; }
 .title { font-weight: 600; overflow-wrap: anywhere; }
 .meta { color: var(--hint); font-size: 14px; }
 .meta.late { color: var(--danger); font-weight: 600; }
 .item.done .title { text-decoration: line-through; color: var(--hint); }
-.del { border: 0; background: none; color: var(--hint); font-size: 22px; line-height: 1; padding: 4px 8px; }
+.del { border: 0; background: var(--sec); color: var(--hint); font-size: 20px; line-height: 1; padding: 7px 10px; border-radius: 10px; }
 
 .check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--hint); background: none; flex: none; padding: 0; }
 .item.done .check { background: var(--ok); border-color: var(--ok); }
 .item.done .check::after { content: "✓"; color: #fff; font-size: 15px; }
 
-.empty { color: var(--hint); margin: 6px 0 16px; }
-.primary { width: 100%; border: 0; background: var(--btn); color: var(--btn-text); padding: 13px; border-radius: 12px; font-weight: 600; }
-.sync { width: 100%; margin-top: 22px; border: 1.5px solid var(--btn); background: none; color: var(--btn); padding: 12px; border-radius: 12px; font-weight: 600; }
+.empty { color: var(--hint); margin: 6px 0 16px; padding: 18px 14px; text-align: center; border: 1px dashed var(--hint); border-radius: var(--radius); }
+.primary { width: 100%; border: 0; background: var(--btn); color: var(--btn-text); padding: 14px; border-radius: 14px; font-weight: 700; box-shadow: 0 4px 12px rgba(0,0,0,.12); box-shadow: 0 5px 14px color-mix(in srgb, var(--btn) 22%, transparent); }
+.sync { width: 100%; margin-top: 16px; border: 0; background: var(--text); color: var(--bg); padding: 14px; border-radius: 14px; font-weight: 700; }
+.sync:disabled { opacity: .55; }
 .ghost { width: 100%; border: 0; background: none; color: var(--hint); padding: 10px; }
 
-.form { background: var(--sec); border-radius: 14px; padding: 12px; display: grid; gap: 8px; margin-bottom: 8px; }
+.form { background: var(--sec); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; margin-bottom: 8px; }
 .form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .form input {
   width: 100%; padding: 11px 12px; border: 1px solid transparent; border-radius: 10px;
@@ -69,16 +83,28 @@ h2 { font-size: 20px; margin: 18px 0 10px; }
 .toast { position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   background: var(--danger); color: #fff; padding: 10px 14px; border-radius: 10px; display: none; }
 .toast.show { display: block; }
+button { cursor: pointer; transition: transform .12s ease, opacity .12s ease; }
+button:active { transform: scale(.98); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--btn); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
 </style>
 </head>
 <body>
 
-<div class="tabs" id="tabs">
-  <button data-tab="schedule">Расписание</button>
-  <button data-tab="deadlines">Дедлайны</button>
+<header class="app-header">
+  <div class="brand-mark" aria-hidden="true">У</div>
+  <div>
+    <p class="eyebrow">УЧЁБА · ПЛАНИРОВЩИК</p>
+    <h1 class="app-title">Мой учебный план</h1>
+    <p class="app-subtitle">Расписание и дедлайны в одном месте</p>
+  </div>
+</header>
+<div class="tabs" id="tabs" role="tablist" aria-label="Разделы приложения">
+  <button data-tab="schedule" role="tab" aria-selected="true">Расписание</button>
+  <button data-tab="deadlines" role="tab" aria-selected="false">Дедлайны</button>
 </div>
-<div id="view"></div>
-<button class="sync" id="sync">Синхронизировать с ботом</button>
+<main id="view" aria-live="polite"><p class="empty">Загружаю ваши данные…</p></main>
+<button class="sync" id="sync" disabled>Обновить из бота</button>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -89,6 +115,7 @@ tg.expand?.();
 const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
 const FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
 const $ = (s) => document.querySelector(s);
+const API_BASE_URL = (new URLSearchParams(location.search).get('api') || '').replace(/\/+$/, '');
 const uid = () => Math.random().toString(36).slice(2, 9);
 const todayIdx = () => (new Date().getDay() + 6) % 7;
 
@@ -103,10 +130,14 @@ const store = {
   },
   set(key, value) {
     if (hasCloud) {
-      tg.CloudStorage.setItem(key, value, (err) => {
-        if (err) toast('Не удалось сохранить: слишком много записей или нет связи');
-      });
-    } else { try { localStorage.setItem(key, value); } catch {} }
+      return new Promise((resolve) => tg.CloudStorage.setItem(key, value, (err, stored) => {
+        const ok = !err && stored !== false;
+        if (!ok) toast('Не удалось сохранить. Проверьте соединение и освободите место.');
+        resolve(ok);
+      }));
+    }
+    try { localStorage.setItem(key, value); return Promise.resolve(true); }
+    catch { toast('Не удалось сохранить данные на этом устройстве.'); return Promise.resolve(false); }
   },
 };
 
@@ -115,15 +146,67 @@ let state = { schedule: {}, deadlines: [] };
 let tab = 'schedule';
 let day = todayIdx();
 let adding = false;
+let scheduleFromBot = false;
 
 async function load() {
   const [s, d] = await Promise.all([store.get('schedule'), store.get('deadlines')]);
-  try { state.schedule = s ? JSON.parse(s) : {}; } catch { state.schedule = {}; }
-  try { state.deadlines = d ? JSON.parse(d) : []; } catch { state.deadlines = []; }
+  try {
+    const parsed = s ? JSON.parse(s) : {};
+    state.schedule = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch { state.schedule = {}; }
+  try {
+    const parsed = d ? JSON.parse(d) : [];
+    state.deadlines = Array.isArray(parsed)
+      ? parsed.filter((item) => item && typeof item.title === 'string' && typeof item.date === 'string')
+      : [];
+  } catch { state.deadlines = []; }
+  if (API_BASE_URL) {
+    try {
+      if (await fetchBotSchedule()) await save();
+    } catch (error) {
+      console.error('Could not load the schedule from the bot', error);
+      toast('Не удалось загрузить расписание из бота. Показываю сохранённую копию.');
+    }
+  }
 }
+
+async function fetchBotSchedule() {
+  if (!tg.initData) throw new Error('Откройте приложение через кнопку в личном чате с ботом');
+  const response = await fetch(`${API_BASE_URL}/api/miniapp/schedule`, {
+    headers: { Authorization: `tma ${tg.initData}` },
+    cache: 'no-store',
+  });
+  if (!response.ok) throw new Error(`Bot API returned ${response.status}`);
+  const payload = await response.json();
+  if (!payload.schedule || typeof payload.schedule !== 'object') {
+    throw new Error('Invalid schedule response');
+  }
+  const hasLessons = Object.values(payload.schedule).some(
+    (items) => Array.isArray(items) && items.length > 0,
+  );
+  if (!hasLessons) {
+    scheduleFromBot = false;
+    return false;
+  }
+  state.schedule = payload.schedule;
+  scheduleFromBot = true;
+  adding = false;
+  return true;
+}
+let saveQueue = Promise.resolve(true);
 const save = () => {
-  store.set('schedule', JSON.stringify(state.schedule));
-  store.set('deadlines', JSON.stringify(state.deadlines));
+  const snapshot = {
+    schedule: JSON.stringify(state.schedule),
+    deadlines: JSON.stringify(state.deadlines),
+  };
+  saveQueue = saveQueue.then(async () => {
+    const results = await Promise.all([
+      store.set('schedule', snapshot.schedule),
+      store.set('deadlines', snapshot.deadlines),
+    ]);
+    return results.every(Boolean);
+  });
+  return saveQueue;
 };
 
 /* ---------- Мелкие помощники ---------- */
@@ -158,6 +241,12 @@ function leftLabel(n) {
 }
 const fmtDate = (d) =>
   new Date(d + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+function plural(n, one, few, many) {
+  const n100 = n % 100;
+  if (n100 >= 11 && n100 <= 14) return many;
+  const n10 = n % 10;
+  return n10 === 1 ? one : n10 >= 2 && n10 <= 4 ? few : many;
+}
 
 /* ---------- Расписание ---------- */
 function scheduleView() {
@@ -168,11 +257,19 @@ function scheduleView() {
         class: 'day' + (i === day ? ' on' : '') + (i === todayIdx() ? ' today' : ''),
         onclick: () => { day = i; adding = false; render(); },
       }, n))),
-    h('h2', {}, FULL[day]),
+    h('div', { class: 'section-head' },
+      h('div', {},
+        h('h2', {}, FULL[day]),
+        h('p', { class: 'section-caption' }, scheduleFromBot
+          ? 'Загружено из расписания бота'
+          : day === todayIdx() ? 'План на сегодня' : 'Ваш учебный план')),
+      h('span', { class: 'count' }, `${lessons.length} ${plural(lessons.length, 'пара', 'пары', 'пар')}`)),
     lessons.length
       ? h('ul', { class: 'list' }, lessons.map(lessonItem))
       : h('p', { class: 'empty' }, 'В этот день пар нет. Добавьте первую.'),
-    adding ? lessonForm() : h('button', { class: 'primary', onclick: () => { adding = true; render(); } }, 'Добавить пару'));
+    scheduleFromBot ? null : adding
+      ? lessonForm()
+      : h('button', { class: 'primary', onclick: () => { adding = true; render(); } }, 'Добавить пару'));
 }
 
 function lessonItem(l) {
@@ -181,7 +278,7 @@ function lessonItem(l) {
     h('div', { class: 'body' },
       h('div', { class: 'title' }, l.subject),
       l.room ? h('div', { class: 'meta' }, l.room) : null),
-    h('button', {
+    scheduleFromBot ? null : h('button', {
       class: 'del', 'aria-label': 'Удалить',
       onclick: () => ask('Удалить «' + l.subject + '»?', () => {
         state.schedule[day] = state.schedule[day].filter((x) => x.id !== l.id);
@@ -205,6 +302,7 @@ function lessonForm() {
       class: 'primary',
       onclick: () => {
         if (!subject.value.trim() || !start.value) return toast('Укажите предмет и время начала');
+        if (end.value && end.value <= start.value) return toast('Время окончания должно быть позже начала');
         (state.schedule[day] ||= []).push({
           id: uid(), subject: subject.value.trim(), room: room.value.trim(),
           start: start.value, end: end.value,
@@ -220,7 +318,10 @@ function deadlinesView() {
   const list = state.deadlines.slice().sort((a, b) =>
     (a.done - b.done) || a.date.localeCompare(b.date));
   return h('div', {},
-    h('h2', {}, 'Ближайшие дедлайны'),
+    h('div', { class: 'section-head' },
+      h('div', {}, h('h2', {}, 'Ближайшие дедлайны'),
+        h('p', { class: 'section-caption' }, 'Сроки сдачи и статус')),
+      h('span', { class: 'count' }, `${list.length} ${plural(list.length, 'задача', 'задачи', 'задач')}`)),
     list.length
       ? h('ul', { class: 'list' }, list.map(deadlineItem))
       : h('p', { class: 'empty' }, 'Дедлайнов нет. Добавьте первый.'),
@@ -271,8 +372,11 @@ function deadlineForm() {
 
 /* ---------- Отрисовка ---------- */
 function render() {
-  document.querySelectorAll('#tabs button').forEach((b) =>
-    b.classList.toggle('on', b.dataset.tab === tab));
+  document.querySelectorAll('#tabs button').forEach((b) => {
+    const selected = b.dataset.tab === tab;
+    b.classList.toggle('on', selected);
+    b.setAttribute('aria-selected', String(selected));
+  });
   $('#view').replaceChildren(tab === 'schedule' ? scheduleView() : deadlinesView());
 }
 
@@ -281,27 +385,38 @@ $('#tabs').addEventListener('click', (e) => {
   if (t && t !== tab) { tab = t; adding = false; render(); }
 });
 
-/* ---------- Синхронизация с ботом ---------- */
-// sendData работает только при запуске кнопкой обычной клавиатуры чата
-// (у такого запуска нет query_id) и закрывает приложение после отправки.
-$('#sync').addEventListener('click', () => {
-  if (!tg.sendData || tg.initDataUnsafe?.query_id) {
-    return toast('Откройте приложение кнопкой «Расписание» под полем ввода в чате с ботом');
+/* ---------- Обновление из расписания бота ---------- */
+$('#sync').addEventListener('click', async () => {
+  const button = $('#sync');
+  button.disabled = true;
+  const oldText = button.textContent;
+  button.textContent = 'Загружаю…';
+  try {
+    if (!API_BASE_URL) throw new Error('Адрес API бота не настроен');
+    if (!(await fetchBotSchedule())) return toast('В расписании бота пока нет занятий.');
+    if (!(await save())) return;
+    tap();
+    render();
+    toast('Расписание обновлено из бота.');
+  } catch (error) {
+    console.error('Could not refresh the schedule from the bot', error);
+    toast('Не удалось подключиться к боту. Откройте приложение из его личного чата.');
+  } finally {
+    button.disabled = false;
+    button.textContent = oldText;
   }
-  const payload = JSON.stringify({
-    v: 1,
-    sch: Object.fromEntries(Object.entries(state.schedule).map(([d, ls]) =>
-      [d, ls.map((l) => [l.start, l.end || '', l.subject, l.room || ''])])),
-    dl: state.deadlines.filter((d) => !d.done).map((d) => [d.title, d.subject, d.date]),
-  });
-  if (new TextEncoder().encode(payload).length > 4096) {
-    return toast('Слишком много данных (лимит 4 КБ). Удалите лишнее.');
-  }
-  tap();
-  tg.sendData(payload);
 });
 
-load().then(render);
+load().then(() => {
+  render();
+  $('#sync').disabled = false;
+}).catch(() => {
+  state = { schedule: {}, deadlines: [] };
+  render();
+  $('#sync').disabled = false;
+  toast('Не удалось загрузить сохранённые данные.');
+});
 </script>
 </body>
 </html>
+
