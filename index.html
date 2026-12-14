@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Расписание и дедлайны</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root {
+  --bg: var(--tg-theme-bg-color, #ffffff);
+  --text: var(--tg-theme-text-color, #1b1b1f);
+  --hint: var(--tg-theme-hint-color, #80808a);
+  --btn: var(--tg-theme-button-color, #2f7de1);
+  --btn-text: var(--tg-theme-button-text-color, #ffffff);
+  --sec: var(--tg-theme-secondary-bg-color, #f0f1f4);
+  --danger: #d94a4a;
+  --ok: #2f9e62;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
+  padding: 12px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+button, input { font: inherit; color: inherit; }
+h2 { font-size: 20px; margin: 18px 0 10px; }
+
+.tabs { display: flex; background: var(--sec); border-radius: 12px; padding: 3px; }
+.tabs button { flex: 1; border: 0; background: none; padding: 9px 0; border-radius: 10px; }
+.tabs button.on { background: var(--bg); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+.days { display: flex; gap: 6px; margin-top: 14px; }
+.day { flex: 1; border: 0; background: var(--sec); padding: 9px 0; border-radius: 10px; position: relative; }
+.day.on { background: var(--btn); color: var(--btn-text); }
+.day.today:not(.on)::after {
+  content: ""; position: absolute; left: 50%; bottom: 4px; width: 4px; height: 4px;
+  margin-left: -2px; border-radius: 50%; background: var(--btn);
+}
+
+.list { list-style: none; margin: 0 0 14px; padding: 0; }
+.item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--sec); }
+.time { min-width: 52px; font-variant-numeric: tabular-nums; color: var(--hint); font-size: 14px; line-height: 1.3; }
+.body { flex: 1; min-width: 0; }
+.title { font-weight: 600; overflow-wrap: anywhere; }
+.meta { color: var(--hint); font-size: 14px; }
+.meta.late { color: var(--danger); font-weight: 600; }
+.item.done .title { text-decoration: line-through; color: var(--hint); }
+.del { border: 0; background: none; color: var(--hint); font-size: 22px; line-height: 1; padding: 4px 8px; }
+
+.check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--hint); background: none; flex: none; padding: 0; }
+.item.done .check { background: var(--ok); border-color: var(--ok); }
+.item.done .check::after { content: "✓"; color: #fff; font-size: 15px; }
+
+.empty { color: var(--hint); margin: 6px 0 16px; }
+.primary { width: 100%; border: 0; background: var(--btn); color: var(--btn-text); padding: 13px; border-radius: 12px; font-weight: 600; }
+.ghost { width: 100%; border: 0; background: none; color: var(--hint); padding: 10px; }
+
+.form { background: var(--sec); border-radius: 14px; padding: 12px; display: grid; gap: 8px; margin-bottom: 8px; }
+.form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.form input {
+  width: 100%; padding: 11px 12px; border: 1px solid transparent; border-radius: 10px;
+  background: var(--bg); min-width: 0;
+}
+.form input:focus { outline: 2px solid var(--btn); }
+.form label { font-size: 13px; color: var(--hint); display: grid; gap: 3px; }
+
+.toast { position: fixed; left: 14px; right: 14px; bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  background: var(--danger); color: #fff; padding: 10px 14px; border-radius: 10px; display: none; }
+.toast.show { display: block; }
+</style>
+</head>
+<body>
+
+<div class="tabs" id="tabs">
+  <button data-tab="schedule">Расписание</button>
+  <button data-tab="deadlines">Дедлайны</button>
+</div>
+<div id="view"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const tg = window.Telegram?.WebApp || {};
+tg.ready?.();
+tg.expand?.();
+
+const DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const FULL = ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье'];
+const $ = (s) => document.querySelector(s);
+const uid = () => Math.random().toString(36).slice(2, 9);
+const todayIdx = () => (new Date().getDay() + 6) % 7;
+
+/* ---------- Хранилище: Telegram CloudStorage, иначе localStorage ---------- */
+const hasCloud = !!(tg.CloudStorage && tg.isVersionAtLeast?.('6.9'));
+const store = {
+  get(key) {
+    return new Promise((res) => {
+      if (hasCloud) tg.CloudStorage.getItem(key, (err, v) => res(err ? null : v));
+      else { try { res(localStorage.getItem(key)); } catch { res(null); } }
+    });
+  },
+  set(key, value) {
+    if (hasCloud) {
+      tg.CloudStorage.setItem(key, value, (err) => {
+        if (err) toast('Не удалось сохранить: слишком много записей или нет связи');
+      });
+    } else { try { localStorage.setItem(key, value); } catch {} }
+  },
+};
+
+/* ---------- Состояние ---------- */
+let state = { schedule: {}, deadlines: [] };
+let tab = 'schedule';
+let day = todayIdx();
+let adding = false;
+
+async function load() {
+  const [s, d] = await Promise.all([store.get('schedule'), store.get('deadlines')]);
+  try { state.schedule = s ? JSON.parse(s) : {}; } catch { state.schedule = {}; }
+  try { state.deadlines = d ? JSON.parse(d) : []; } catch { state.deadlines = []; }
+}
+const save = () => {
+  store.set('schedule', JSON.stringify(state.schedule));
+  store.set('deadlines', JSON.stringify(state.deadlines));
+};
+
+/* ---------- Мелкие помощники ---------- */
+function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v);
+  }
+  kids.flat().filter((c) => c != null && c !== false).forEach((c) => e.append(c));
+  return e;
+}
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 3500);
+}
+const tap = () => tg.HapticFeedback?.impactOccurred('light');
+const ask = (msg, cb) =>
+  tg.showConfirm ? tg.showConfirm(msg, (ok) => ok && cb()) : confirm(msg) && cb();
+
+function daysLeft(date) {
+  const t = new Date(); t.setHours(0, 0, 0, 0);
+  return Math.round((new Date(date + 'T00:00:00') - t) / 864e5);
+}
+function leftLabel(n) {
+  if (n < 0) return 'просрочено на ' + -n + ' дн.';
+  if (n === 0) return 'сегодня';
+  if (n === 1) return 'завтра';
+  return 'через ' + n + ' дн.';
+}
+const fmtDate = (d) =>
+  new Date(d + 'T00:00:00').toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+
+/* ---------- Расписание ---------- */
+function scheduleView() {
+  const lessons = (state.schedule[day] || []).slice().sort((a, b) => a.start.localeCompare(b.start));
+  return h('div', {},
+    h('div', { class: 'days' }, DAYS.map((n, i) =>
+      h('button', {
+        class: 'day' + (i === day ? ' on' : '') + (i === todayIdx() ? ' today' : ''),
+        onclick: () => { day = i; adding = false; render(); },
+      }, n))),
+    h('h2', {}, FULL[day]),
+    lessons.length
+      ? h('ul', { class: 'list' }, lessons.map(lessonItem))
+      : h('p', { class: 'empty' }, 'В этот день пар нет. Добавьте первую.'),
+    adding ? lessonForm() : h('button', { class: 'primary', onclick: () => { adding = true; render(); } }, 'Добавить пару'));
+}
+
+function lessonItem(l) {
+  return h('li', { class: 'item' },
+    h('div', { class: 'time' }, l.start, h('br'), l.end || ''),
+    h('div', { class: 'body' },
+      h('div', { class: 'title' }, l.subject),
+      l.room ? h('div', { class: 'meta' }, l.room) : null),
+    h('button', {
+      class: 'del', 'aria-label': 'Удалить',
+      onclick: () => ask('Удалить «' + l.subject + '»?', () => {
+        state.schedule[day] = state.schedule[day].filter((x) => x.id !== l.id);
+        save(); render();
+      }),
+    }, '×'));
+}
+
+function lessonForm() {
+  const subject = h('input', { placeholder: 'Предмет', maxlength: '60' });
+  const room = h('input', { placeholder: 'Аудитория или преподаватель', maxlength: '60' });
+  const start = h('input', { type: 'time', value: '09:00' });
+  const end = h('input', { type: 'time', value: '10:30' });
+  return h('div', { class: 'form' },
+    subject,
+    h('div', { class: 'row' },
+      h('label', {}, 'Начало', start),
+      h('label', {}, 'Конец', end)),
+    room,
+    h('button', {
+      class: 'primary',
+      onclick: () => {
+        if (!subject.value.trim() || !start.value) return toast('Укажите предмет и время начала');
+        (state.schedule[day] ||= []).push({
+          id: uid(), subject: subject.value.trim(), room: room.value.trim(),
+          start: start.value, end: end.value,
+        });
+        adding = false; tap(); save(); render();
+      },
+    }, 'Сохранить'),
+    h('button', { class: 'ghost', onclick: () => { adding = false; render(); } }, 'Отмена'));
+}
+
+/* ---------- Дедлайны ---------- */
+function deadlinesView() {
+  const list = state.deadlines.slice().sort((a, b) =>
+    (a.done - b.done) || a.date.localeCompare(b.date));
+  return h('div', {},
+    h('h2', {}, 'Ближайшие дедлайны'),
+    list.length
+      ? h('ul', { class: 'list' }, list.map(deadlineItem))
+      : h('p', { class: 'empty' }, 'Дедлайнов нет. Добавьте первый.'),
+    adding ? deadlineForm() : h('button', { class: 'primary', onclick: () => { adding = true; render(); } }, 'Добавить дедлайн'));
+}
+
+function deadlineItem(d) {
+  const n = daysLeft(d.date);
+  const late = !d.done && n < 0;
+  return h('li', { class: 'item' + (d.done ? ' done' : '') },
+    h('button', {
+      class: 'check', 'aria-label': 'Выполнено',
+      onclick: () => { d.done = !d.done; tap(); save(); render(); },
+    }),
+    h('div', { class: 'body' },
+      h('div', { class: 'title' }, d.title),
+      h('div', { class: 'meta' + (late ? ' late' : '') },
+        [d.subject, fmtDate(d.date) + (d.done ? '' : ', ' + leftLabel(n))].filter(Boolean).join(' · '))),
+    h('button', {
+      class: 'del', 'aria-label': 'Удалить',
+      onclick: () => ask('Удалить «' + d.title + '»?', () => {
+        state.deadlines = state.deadlines.filter((x) => x.id !== d.id);
+        save(); render();
+      }),
+    }, '×'));
+}
+
+function deadlineForm() {
+  const title = h('input', { placeholder: 'Что нужно сдать', maxlength: '80' });
+  const subject = h('input', { placeholder: 'Предмет (необязательно)', maxlength: '60' });
+  const date = h('input', { type: 'date' });
+  return h('div', { class: 'form' },
+    title, subject,
+    h('label', {}, 'Срок сдачи', date),
+    h('button', {
+      class: 'primary',
+      onclick: () => {
+        if (!title.value.trim() || !date.value) return toast('Укажите название и дату');
+        state.deadlines.push({
+          id: uid(), title: title.value.trim(), subject: subject.value.trim(),
+          date: date.value, done: false,
+        });
+        adding = false; tap(); save(); render();
+      },
+    }, 'Сохранить'),
+    h('button', { class: 'ghost', onclick: () => { adding = false; render(); } }, 'Отмена'));
+}
+
+/* ---------- Отрисовка ---------- */
+function render() {
+  document.querySelectorAll('#tabs button').forEach((b) =>
+    b.classList.toggle('on', b.dataset.tab === tab));
+  $('#view').replaceChildren(tab === 'schedule' ? scheduleView() : deadlinesView());
+}
+
+$('#tabs').addEventListener('click', (e) => {
+  const t = e.target.closest('button')?.dataset.tab;
+  if (t && t !== tab) { tab = t; adding = false; render(); }
+});
+
+load().then(render);
+</script>
+</body>
+</html>
