@@ -54,6 +54,7 @@ h2 { font-size: 20px; margin: 18px 0 10px; }
 
 .empty { color: var(--hint); margin: 6px 0 16px; }
 .primary { width: 100%; border: 0; background: var(--btn); color: var(--btn-text); padding: 13px; border-radius: 12px; font-weight: 600; }
+.sync { width: 100%; margin-top: 22px; border: 1.5px solid var(--btn); background: none; color: var(--btn); padding: 12px; border-radius: 12px; font-weight: 600; }
 .ghost { width: 100%; border: 0; background: none; color: var(--hint); padding: 10px; }
 
 .form { background: var(--sec); border-radius: 14px; padding: 12px; display: grid; gap: 8px; margin-bottom: 8px; }
@@ -77,6 +78,7 @@ h2 { font-size: 20px; margin: 18px 0 10px; }
   <button data-tab="deadlines">Дедлайны</button>
 </div>
 <div id="view"></div>
+<button class="sync" id="sync">Синхронизировать с ботом</button>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -277,6 +279,26 @@ function render() {
 $('#tabs').addEventListener('click', (e) => {
   const t = e.target.closest('button')?.dataset.tab;
   if (t && t !== tab) { tab = t; adding = false; render(); }
+});
+
+/* ---------- Синхронизация с ботом ---------- */
+// sendData работает только при запуске кнопкой обычной клавиатуры чата
+// (у такого запуска нет query_id) и закрывает приложение после отправки.
+$('#sync').addEventListener('click', () => {
+  if (!tg.sendData || tg.initDataUnsafe?.query_id) {
+    return toast('Откройте приложение кнопкой «Расписание» под полем ввода в чате с ботом');
+  }
+  const payload = JSON.stringify({
+    v: 1,
+    sch: Object.fromEntries(Object.entries(state.schedule).map(([d, ls]) =>
+      [d, ls.map((l) => [l.start, l.end || '', l.subject, l.room || ''])])),
+    dl: state.deadlines.filter((d) => !d.done).map((d) => [d.title, d.subject, d.date]),
+  });
+  if (new TextEncoder().encode(payload).length > 4096) {
+    return toast('Слишком много данных (лимит 4 КБ). Удалите лишнее.');
+  }
+  tap();
+  tg.sendData(payload);
 });
 
 load().then(render);
