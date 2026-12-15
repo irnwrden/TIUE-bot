@@ -33,7 +33,7 @@ html { overflow-x: hidden; }
 body {
   background: var(--bg); color: var(--text);
   font: 16px/1.4 -apple-system, "Segoe UI", Roboto, sans-serif;
-  padding: max(56px, calc(16px + env(safe-area-inset-top, 0px))) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: max(56px, calc(16px + env(safe-area-inset-top, 0px))) 8px calc(24px + env(safe-area-inset-bottom, 0px));
   width: 100%; max-width: 760px; min-height: 100vh; min-height: 100dvh;
   margin: 0; overflow-x: clip;
 }
@@ -137,7 +137,7 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--btn); outli
   .item { gap: 8px; padding: 11px 9px; }
 }
 @media (min-width: 768px) {
-  body { padding: max(56px, calc(24px + env(safe-area-inset-top, 0px))) clamp(24px, 4vw, 36px) calc(32px + env(safe-area-inset-bottom, 0px)); }
+  body { padding: max(56px, calc(24px + env(safe-area-inset-top, 0px))) 12px calc(32px + env(safe-area-inset-bottom, 0px)) clamp(24px, 4vw, 36px); }
   .overview { gap: 14px; }
   .days { gap: 8px; }
 }
